@@ -407,6 +407,8 @@ pub struct App {
     library_sync: library_sync_ui::LibrarySyncUi,
     /// Those of the other open projects with something to answer, by their numbers.
     library_syncs: std::collections::BTreeMap<u32, library_sync_ui::LibrarySyncUi>,
+    /// The folders read beside the window for the syncs of all open projects.
+    library_reads: library_sync_ui::LibraryReads,
     /// The time of the input at the last look at the library files of the project folder.
     library_polled: f64,
     /// The projects just opened whose master library is to be looked at (roadmap 3.5 PR 2).
@@ -882,6 +884,7 @@ impl App {
             standards_ui: Default::default(),
             library_sync: Default::default(),
             library_syncs: Default::default(),
+            library_reads: Default::default(),
             library_polled: 0.0,
             library_master_due: BTreeSet::new(),
             library_masters: library_sync_ui::MasterTrust { trusted: trusted_masters, asking: Vec::new() },
@@ -1673,6 +1676,7 @@ impl App {
         self.replace_symbol = None;
         self.forms_ui.forget_typed(self.current);
         self.report_designer_ui.forget_project(self.current);
+        self.config_ui.configurations = Default::default();
         self.assistant.programs.forget_project(self.current);
         self.working_sections_ui.forget_project(self.current);
         self.review_ui.forget_project();
@@ -1709,6 +1713,7 @@ impl App {
         self.bulk_replace = Default::default();
         self.forms_ui.forget_typed(self.current);
         self.report_designer_ui.forget_project(self.current);
+        self.config_ui.configurations = Default::default();
         self.assistant.programs.forget_project(self.current);
         self.working_sections_ui.forget_project(self.current);
         self.review_ui.forget_project();
@@ -1950,6 +1955,14 @@ impl App {
         // The routes searched in the background show as soon as they are ready; checks waiting for the worker are sent.
         if self.session.routing() || (self.session.checks_in_worker() && self.session.checks_asked().is_none()) {
             ctx.request_repaint_after(std::time::Duration::from_millis(100));
+        }
+        self.wake_for_checks(ctx);
+    }
+
+    /// A frame comes when the checks that wait for report tables start without them, also when nothing else happens.
+    pub(super) fn wake_for_checks(&self, ctx: &egui::Context) {
+        if let Some(wait) = self.session.checks_due_in() {
+            ctx.request_repaint_after(wait);
         }
     }
 
@@ -2437,7 +2450,8 @@ impl eframe::App for App {
         self.follow_title_bar(&ctx);
         self.follow_monitors(&ctx);
         crate::style::set_dark(self.dark);
-        openecraft_canvas::env::set_dark_sheets(!self.shell.white_sheets);
+        openecraft_canvas::env::set_sheet(self.shell.sheet(self.dark));
+        openecraft_canvas::grid::set_look(self.shell.grid);
         self.apply_scale(&ctx);
         self.panel_ui.wall_opacity = self.shell.wall_opacity;
         self.panel_ui.double_click_other = self.shell.double_click_other;
